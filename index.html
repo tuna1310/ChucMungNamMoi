@@ -1367,11 +1367,42 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       const durationMs = 5000;
       const intervalMs = 150;
       const endAt = Date.now() + durationMs;
-      const barrage = setInterval(() => {
+    function explodeText(text, x, y) {
+      playExplosionSound(1.2);
+      const off = document.createElement("canvas");
+      const octx = off.getContext("2d");
+      off.width = Math.floor(Math.min(width * 0.85, 760));
+      off.height = 180;
+      const fs = Math.min(96, Math.floor(off.width / Math.max(text.length * 0.62, 1)));
+      octx.fillStyle = "#fff";
+      octx.font = `900 ${fs}px "Segoe UI", Arial, sans-serif`;
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      octx.fillText(text, off.width / 2, off.height / 2);
+
+      const data = octx.getImageData(0, 0, off.width, off.height).data;
+      const step = 4;
+      for (let py = 0; py < off.height; py += step) {
+        for (let px = 0; px < off.width; px += step) {
+          if (data[(py * off.width + px) * 4 + 3] > 160) {
+            const tx = x + (px - off.width / 2);
+            const ty = y + (py - off.height / 2);
+            const color = Math.random() < 0.65 ? "#ff4fa3" : (Math.random() < 0.5 ? "#ffd166" : "#fff0f7");
+            particles.push(new Particle(tx, ty, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 - 0.25, color, 2.2, 0.0055 + Math.random() * 0.002, true));
+          }
+        }
+      }
+    }
+
+    const barrage = setInterval(() => {
         if (Date.now() >= endAt) {
           clearInterval(barrage);
-          // After final 5s fireworks settle, reveal sparkling bouquet & butterflies
-          setTimeout(startBouquetFinale, 1600);
+          // Launch 1 giant firework that bursts into "Quỳnh Chi" right before the bouquets!
+          setTimeout(() => {
+            explodeText("Quỳnh Chi", width / 2, height * 0.36);
+          }, 500);
+          // After the "Quỳnh Chi" firework fades, reveal sparkling bouquets & butterflies
+          setTimeout(startBouquetFinale, 3600);
           return;
         }
         if (paused) return;
