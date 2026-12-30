@@ -388,28 +388,146 @@
       visibility: visible;
     }
 
-    .envelope-btn {
+    .envelope-wrap {
       position: relative;
-      width: 240px;
-      height: 156px;
-      background: linear-gradient(145deg, #ff7eb9, #ff4fa3);
-      border-radius: 14px;
-      box-shadow: 0 0 28px rgba(255, 60, 158, 0.75);
+      width: 280px;
+      height: 185px;
+      cursor: pointer;
+      perspective: 900px;
+      animation: floatEnv 2.4s ease-in-out infinite;
+    }
+
+    @keyframes floatEnv {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .envelope-wrap.opening {
+      animation: none;
+    }
+
+    .env-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(160deg, #ff5aa5, #d92678);
+      border-radius: 10px;
+      box-shadow: 0 0 36px rgba(255, 60, 158, 0.72);
+    }
+
+    .env-paper {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 10px;
+      height: 150px;
+      background: #fff9fc;
+      border-radius: 8px;
+      border: 1.5px solid #ffd1e8;
       display: flex;
       align-items: center;
       justify-content: center;
-      flex-direction: column;
-      gap: 6px;
-      cursor: pointer;
-      border: 2px solid #ffe0f0;
-      color: #fff;
+      color: #e02883;
       font-weight: 700;
-      animation: pulseEnv 1.8s ease-in-out infinite;
+      font-size: 0.95rem;
+      font-style: italic;
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
     }
 
-    @keyframes pulseEnv {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.05); }
+    .envelope-wrap.opening .env-paper {
+      transform: translateY(-105px);
+    }
+
+    .env-front {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      border-radius: 10px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .env-front::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #ff85c0 0%, #ff4fa3 100%);
+      clip-path: polygon(0 0, 52% 54%, 0 100%);
+    }
+
+    .env-front::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(225deg, #ff85c0 0%, #ff4fa3 100%);
+      clip-path: polygon(100% 0, 48% 54%, 100% 100%);
+    }
+
+    .env-bottom {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      background: linear-gradient(0deg, #e02883 0%, #ff6eb4 100%);
+      clip-path: polygon(0 100%, 50% 48%, 100% 100%);
+      border-radius: 0 0 10px 10px;
+      pointer-events: none;
+    }
+
+    .env-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 60%;
+      z-index: 5;
+      background: linear-gradient(180deg, #ff99cb 0%, #ff4fa3 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), z-index 0.1s 0.25s;
+      pointer-events: none;
+    }
+
+    .envelope-wrap.opening .env-flap {
+      transform: rotateX(175deg);
+      z-index: 1;
+    }
+
+    .env-seal {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff70b8, #c41866);
+      border: 2px solid #ffe6f2;
+      box-shadow: 0 0 16px rgba(255, 60, 158, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      transition: opacity 0.25s ease, transform 0.3s ease;
+    }
+
+    .envelope-wrap.opening .env-seal {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.5);
+    }
+
+    .env-hint {
+      position: absolute;
+      bottom: -36px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: #ffdcef;
+      font-size: 0.95rem;
+      font-weight: 600;
+      font-style: italic;
+      text-shadow: 0 0 10px rgba(255, 60, 158, 0.85);
+      pointer-events: none;
     }
 
     .letter-card {
@@ -601,10 +719,15 @@
 
   <!-- Letter / Envelope Overlay -->
   <div id="letterOverlay">
-    <button class="envelope-btn" id="openEnvelopeBtn">
-      <span style="font-size:2.4rem">💌</span>
-      <span>Mở thư nhé Chi Ngu!</span>
-    </button>
+    <div class="envelope-wrap" id="openEnvelopeBtn">
+      <div class="env-back"></div>
+      <div class="env-paper">Gửi Quỳnh Chi ✨</div>
+      <div class="env-front"></div>
+      <div class="env-bottom"></div>
+      <div class="env-flap"></div>
+      <div class="env-seal">❤️</div>
+      <div class="env-hint">Chạm vào phong bì để mở thư nhé!</div>
+    </div>
     <div class="letter-card" id="letterCard">
       <h2>Happy New Year 2027 ✨</h2>
       <p>Gửi Quỳnh Chi thân mến,
@@ -1555,7 +1678,8 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     const letterCard = document.getElementById("letterCard");
 
     function openLetterModal() {
-      openEnvelopeBtn.style.display = "flex";
+      openEnvelopeBtn.style.display = "block";
+      openEnvelopeBtn.classList.remove("opening");
       letterCard.classList.remove("open");
       letterOverlay.classList.add("open");
     }
@@ -1567,10 +1691,15 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
 
     openEnvelopeBtn.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (openEnvelopeBtn.classList.contains("opening")) return;
       ensureAudio();
       tryStartMusic();
-      openEnvelopeBtn.style.display = "none";
-      letterCard.classList.add("open");
+      // 3D flap opens & paper slides up, then reveal full letter card
+      openEnvelopeBtn.classList.add("opening");
+      setTimeout(() => {
+        openEnvelopeBtn.style.display = "none";
+        letterCard.classList.add("open");
+      }, 780);
     });
 
     document.getElementById("closeLetterBtn").addEventListener("click", (e) => {
