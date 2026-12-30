@@ -789,7 +789,7 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     ];
 
     // =========================================================
-    // REAL MP3 FIREWORK SOUND ENGINE (from HappyNewYeah/audio)
+    // REAL MP3 FIREWORK SOUND ENGINE (Web Audio API)
     // =========================================================
     let soundEnabled = true;
     const SOUND_BASE = "audio/";
@@ -797,27 +797,58 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     const BURST_SOUNDS = ["burst1.mp3", "burst2.mp3", "burst-sm-1.mp3", "burst-sm-2.mp3"];
     const CRACKLE_SOUNDS = ["crackle1.mp3", "crackle-sm-1.mp3"];
 
-    // Preload audio buffers
-    const audioCache = {};
-    [...LIFT_SOUNDS, ...BURST_SOUNDS, ...CRACKLE_SOUNDS].forEach((file) => {
-      const a = new Audio(SOUND_BASE + file);
-      a.preload = "auto";
-      audioCache[file] = a;
-    });
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    const audioBuffers = {};
+    let audioLoadingStarted = false;
+    let activeSounds = 0;
+    const MAX_CONCURRENT_SOUNDS = 8;
+
+    function initAudioContext() {
+      if (!AudioCtx) return null;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (!audioLoadingStarted) {
+        audioLoadingStarted = true;
+        [...LIFT_SOUNDS, ...BURST_SOUNDS, ...CRACKLE_SOUNDS].forEach((file) => {
+          fetch(SOUND_BASE + file)
+            .then((res) => res.arrayBuffer())
+            .then((buf) => audioCtx.decodeAudioData(buf))
+            .then((decoded) => { audioBuffers[file] = decoded; })
+            .catch(() => {});
+        });
+      }
+      return audioCtx;
+    }
 
     function ensureAudio() {
-      // Nothing extra needed for HTMLAudioElement, unlocked on pointerdown
+      const ac = initAudioContext();
+      if (ac && ac.state === "suspended") {
+        ac.resume().catch(() => {});
+      }
       return soundEnabled;
     }
 
+    window.addEventListener("pointerdown", ensureAudio, { passive: true });
+    window.addEventListener("touchend", ensureAudio, { passive: true });
+
     function playClip(list, volume = 0.65) {
-      if (!soundEnabled) return;
+      if (!soundEnabled || activeSounds >= MAX_CONCURRENT_SOUNDS) return;
+      const ac = audioCtx;
+      if (!ac || ac.state !== "running") return;
       const file = list[Math.floor(Math.random() * list.length)];
-      const base = audioCache[file];
-      if (!base) return;
-      const clone = base.cloneNode();
-      clone.volume = Math.max(0, Math.min(1, volume));
-      clone.play().catch(() => {});
+      const buffer = audioBuffers[file];
+      if (!buffer) return;
+      const source = ac.createBufferSource();
+      source.buffer = buffer;
+      const gain = ac.createGain();
+      gain.gain.value = Math.max(0, Math.min(1, volume));
+      source.connect(gain);
+      gain.connect(ac.destination);
+      activeSounds++;
+      source.onended = () => {
+        activeSounds = Math.max(0, activeSounds - 1);
+      };
+      source.start(0);
     }
 
     function playLaunchSound() {
@@ -963,9 +994,14 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     ];
 
     function resize() {
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      if (width && nextW === width && Math.abs(nextH - height) < 120) {
+        return;
+      }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
+      width = nextW;
+      height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = width + "px";
@@ -1006,8 +1042,6 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       }
 
       update() {
-        this.prevX = this.x;
-        this.prevY = this.y;
         this.x += this.vx;
         this.y += this.vy;
         this.vy += 0.055;
@@ -1050,8 +1084,6 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       }
 
       update() {
-        this.prevX = this.x;
-        this.prevY = this.y;
         this.vx *= 0.968;
         this.vy *= 0.968;
         this.vy += 0.045;
@@ -1080,8 +1112,20 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
 
     function explode(x, y, primaryColor) {
       if (!introActive) playExplosionSound(0.85 + Math.random() * 0.35);
-      // Keep particle pool capped for smooth 60fps on mobile
-      if (particles.length > 550) particles.splice(0, particles.length - 420);
+      // Keep particle pool capped for smooth 60fps on mobile (never remove text particles)
+      if (particles.length > 550) {
+        let toRemove = particles.length - 420;
+        let writeIdx = 0;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (!p.isText && toRemove > 0) {
+            toRemove--;
+            continue;
+          }
+          particles[writeIdx++] = p;
+        }
+        particles.length = writeIdx;
+      }
       const style = Math.floor(Math.random() * 5);
       const secondaryColor = COLORS[Math.floor(Math.random() * COLORS.length)];
 
@@ -1148,13 +1192,33 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       rockets.push(new Rocket(x, y));
     }
 
+    const FIXED_STEP_MS = 1000 / 60;
+    let lastFrameTime = 0;
+    let stepAccumulator = 0;
+
     function render(now) {
       requestAnimationFrame(render);
-      if (paused) return;
+      if (lastFrameTime === 0) lastFrameTime = now;
+      const delta = Math.max(0, Math.min(100, now - lastFrameTime));
+      lastFrameTime = now;
 
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "rgba(2, 1, 4, 0.24)";
-      ctx.fillRect(0, 0, width, height);
+      if (paused || introActive || (bouquetActive && bouquetCanvas.classList.contains("show"))) {
+        stepAccumulator = 0;
+        return;
+      }
+
+      stepAccumulator += delta;
+      const steps = Math.floor(stepAccumulator / FIXED_STEP_MS);
+      if (steps > 0) {
+        stepAccumulator -= steps * FIXED_STEP_MS;
+      }
+
+      const fadeAlpha = steps > 0 ? 1 - Math.pow(0.76, steps) : 0;
+      if (fadeAlpha > 0) {
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = `rgba(2, 1, 4, ${fadeAlpha.toFixed(4)})`;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       for (const s of stars) {
         const twinkle = 0.55 + 0.45 * Math.sin(now * 0.002 + s.phase);
@@ -1165,20 +1229,33 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       }
 
       for (let i = rockets.length - 1; i >= 0; i--) {
-        rockets[i].update();
-        rockets[i].draw();
-        if (rockets[i].exploded) rockets.splice(i, 1);
+        const r = rockets[i];
+        r.prevX = r.x;
+        r.prevY = r.y;
+        for (let st = 0; st < steps && !r.exploded; st++) {
+          r.update();
+        }
+        r.draw();
+        if (r.exploded) rockets.splice(i, 1);
       }
 
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.lineCap = "round";
-      for (let i = particles.length - 1; i >= 0; i--) {
+      let writeIdx = 0;
+      for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        p.update();
+        p.prevX = p.x;
+        p.prevY = p.y;
+        for (let st = 0; st < steps; st++) {
+          p.update();
+        }
         p.draw();
-        if (p.alpha <= 0) particles.splice(i, 1);
+        if (p.alpha > 0) {
+          particles[writeIdx++] = p;
+        }
       }
+      particles.length = writeIdx;
       ctx.restore();
     }
 
@@ -1299,6 +1376,8 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       runningIntro = true;
       finaleShown = false;
       finaleText.classList.remove("show");
+      bouquetActive = false;
+      bouquetCanvas.classList.remove("show");
       stopSpawners();
       wishLayer.innerHTML = "";
       introActive = true;
@@ -1416,7 +1495,9 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
             const tx = x + (px - off.width / 2);
             const ty = y + (py - off.height / 2);
             const color = Math.random() < 0.65 ? "#ff4fa3" : (Math.random() < 0.5 ? "#ffd166" : "#fff0f7");
-            particles.push(new Particle(tx, ty, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 - 0.25, color, 2.2, 0.0055 + Math.random() * 0.002, true));
+            const p = new Particle(tx, ty, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6 - 0.25, color, 2.2, 0.0055 + Math.random() * 0.002, true);
+            p.isText = true;
+            particles.push(p);
           }
         }
       }
@@ -1425,12 +1506,14 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     const barrage = setInterval(() => {
         if (Date.now() >= endAt) {
           clearInterval(barrage);
-          // Launch 1 giant firework that bursts into "Quỳnh Chi" right before the bouquets!
-          setTimeout(() => {
-            explodeText("Quỳnh Chi", width / 2, height * 0.36);
-          }, 500);
-          // After the "Quỳnh Chi" firework fades, reveal sparkling bouquets & butterflies
-          setTimeout(startBouquetFinale, 3600);
+          // Wait until all remaining rockets have exploded before spawning "Quỳnh Chi"
+          const waitRockets = setInterval(() => {
+            if (rockets.length === 0) {
+              clearInterval(waitRockets);
+              explodeText("Quỳnh Chi", width / 2, height * 0.36);
+              setTimeout(startBouquetFinale, 3100);
+            }
+          }, 100);
           return;
         }
         if (paused) return;
