@@ -185,13 +185,7 @@
     }
 
     .hint {
-      position: fixed;
-      left: 16px;
-      bottom: 18px;
-      z-index: 40;
-      font-size: 0.78rem;
-      color: rgba(255, 220, 238, 0.68);
-      pointer-events: none;
+      display: none !important;
     }
 
     #lightbox {
@@ -788,11 +782,10 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     };
 
     const PHOTOS = [
-      { src: "images/chingu.webp", caption: "Chúc Mừng Năm Mới Chi Ngu! 💖" },
-      { src: "images/chingu.webp", caption: "Luôn xinh đẹp và rạng rỡ nhé ✨" },
-      { src: makeCardSvg("🎆", "#4b1035", "#c82d7a", "Happy New Year"), caption: "Chúc một năm rực rỡ như pháo hoa!" },
-      { src: makeCardSvg("💖", "#3b0a2c", "#ff4fa3", "Mãi vui vẻ"), caption: "Luôn hạnh phúc và tràn ngập yêu thương" },
-      { src: makeCardSvg("🌸", "#59102d", "#ff6b9d", "Xinh đẹp"), caption: "Luôn tươi tắn và rạng rỡ mỗi ngày" }
+      { src: "images/chingu.webp", caption: "Chúc Mừng Năm Mới Quỳnh Chi!" },
+      { src: "images/chingu.webp", caption: "Luôn xinh đẹp và rạng rỡ nhé!" },
+      { src: "images/chingu.webp", caption: "Năm mới bình an và hạnh phúc!" },
+      { src: "images/chingu.webp", caption: "Vạn sự như ý, thành công rực rỡ!" }
     ];
 
     // =========================================================
@@ -995,12 +988,12 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
 
     class Rocket {
       constructor(targetX, targetY) {
-        this.x = targetX !== undefined
-          ? targetX + (Math.random() - 0.5) * 40
-          : width * (0.14 + Math.random() * 0.72);
-        this.y = height + 8;
-        this.tx = targetX ?? width * (0.12 + Math.random() * 0.76);
-        this.ty = targetY ?? height * (0.12 + Math.random() * 0.4);
+        const rawTx = targetX ?? width * (0.2 + Math.random() * 0.6);
+        const rawTy = targetY ?? height * (0.16 + Math.random() * 0.3);
+        this.tx = Math.max(width * 0.16, Math.min(width * 0.84, rawTx));
+        this.ty = Math.max(height * 0.14, Math.min(height * 0.5, rawTy));
+        this.x = Math.max(width * 0.2, Math.min(width * 0.8, this.tx + (Math.random() - 0.5) * 60));
+        this.y = height - 4;
         this.color = COLORS[Math.floor(Math.random() * COLORS.length)];
         const angle = Math.atan2(this.ty - this.y, this.tx - this.x);
         const speed = 9.5 + Math.random() * 3.5;
@@ -1088,7 +1081,7 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     function explode(x, y, primaryColor) {
       if (!introActive) playExplosionSound(0.85 + Math.random() * 0.35);
       // Keep particle pool capped for smooth 60fps on mobile
-      if (particles.length > 900) particles.splice(0, particles.length - 700);
+      if (particles.length > 550) particles.splice(0, particles.length - 420);
       const style = Math.floor(Math.random() * 5);
       const secondaryColor = COLORS[Math.floor(Math.random() * COLORS.length)];
 
