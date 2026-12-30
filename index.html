@@ -968,7 +968,9 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
 
     function explode(x, y, primaryColor) {
       if (!introActive) playExplosionSound(0.85 + Math.random() * 0.35);
-      const style = Math.floor(Math.random() * 4);
+      // Keep particle pool capped for smooth 60fps on mobile
+      if (particles.length > 900) particles.splice(0, particles.length - 700);
+      const style = Math.floor(Math.random() * 5);
       const secondaryColor = COLORS[Math.floor(Math.random() * COLORS.length)];
 
       ctx.save();
@@ -1007,7 +1009,7 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
           const speed = 1.6 + Math.random() * 5.1;
           particles.push(new Particle(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed, Math.random() < 0.65 ? "#ffd166" : "#fff5db", 1.6, 0.009 + Math.random() * 0.006, true));
         }
-      } else {
+      } else if (style === 3) {
         const spokes = 42;
         for (let i = 0; i < spokes; i++) {
           const a = (Math.PI * 2 * i) / spokes;
@@ -1015,6 +1017,17 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
             const sp = k === 0 ? 5.8 : 3.6;
             particles.push(new Particle(x, y, Math.cos(a) * sp, Math.sin(a) * sp, k === 0 ? primaryColor : "#ffffff", 1.65, 0.014 + Math.random() * 0.006, false));
           }
+        }
+      } else {
+        // Heart-shaped firework!
+        const heartCount = 72;
+        const heartColor = Math.random() < 0.7 ? "#ff4fa3" : "#ff6b9d";
+        for (let i = 0; i < heartCount; i++) {
+          const t = (Math.PI * 2 * i) / heartCount;
+          const hx = 16 * Math.pow(Math.sin(t), 3);
+          const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+          const scale = 0.28 + (Math.random() - 0.5) * 0.03;
+          particles.push(new Particle(x, y, hx * scale, hy * scale, i % 4 === 0 ? "#ffd1e8" : heartColor, 2.0, 0.011 + Math.random() * 0.004, true));
         }
       }
     }
@@ -1201,11 +1214,8 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
       if (introRaf) cancelAnimationFrame(introRaf);
       runningIntro = false;
 
-      // Show envelope letter after CHI NGU
+      // Show envelope letter after CHI NGU; wait for user to close letter before starting fireworks!
       openLetterModal();
-
-      // Run 1 smooth round of wishes + photos + fireworks, then grand finale
-      runOneRound();
     }
 
     function runOneRound() {
@@ -1566,7 +1576,9 @@ Cảm ơn vì đã đồng hành cùng nhau suốt thời gian qua. Cùng ngắm
     document.getElementById("closeLetterBtn").addEventListener("click", (e) => {
       e.stopPropagation();
       letterOverlay.classList.remove("open");
-      launchFirework();
+      if (!finaleShown) {
+        runOneRound();
+      }
     });
 
     const qrOverlay = document.getElementById("qrOverlay");
